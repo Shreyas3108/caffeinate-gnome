@@ -1,8 +1,8 @@
 # Caffeinate Idle
 
-Keep a long build running while your screen turns off, or keep the display on during a presentation. Press **Ctrl+C** to restore normal behavior. No permanent changes to power settings.
+Run `caffeinate` to keep a long build running while your screen turns off, or use `caffeinate -d` to keep the display on during a presentation. Press **Ctrl+C** to restore normal behavior. No permanent changes to power settings.
 
-**[Download the Debian package](https://github.com/Shreyas3108/caffeinate-gnome/releases/download/v0.2.1/caffeinate-idle_0.2.1_all.deb)** · [Release notes and checksums](https://github.com/Shreyas3108/caffeinate-gnome/releases/tag/v0.2.1) · [MIT license](LICENSE)
+**[Download the Debian package](https://github.com/Shreyas3108/caffeinate-gnome/releases/download/v0.2.2/caffeinate-idle_0.2.2_all.deb)** · [Release notes and checksums](https://github.com/Shreyas3108/caffeinate-gnome/releases/tag/v0.2.2) · [MIT license](LICENSE)
 
 For Ubuntu and Debian desktops running GNOME. Tested on Ubuntu 26.04 with GNOME 50. The package is architecture-independent. Other desktop environments and headless sessions are outside its scope.
 
@@ -11,8 +11,8 @@ For Ubuntu and Debian desktops running GNOME. Tested on Ubuntu 26.04 with GNOME 
 Download the linked `.deb`, open a terminal in the download folder and run these commands.
 
 ```sh
-sudo apt install ./caffeinate-idle_0.2.1_all.deb
-caffeinate-idle --version
+sudo apt install ./caffeinate-idle_0.2.2_all.deb
+caffeinate --version
 ```
 
 APT installs the required system packages. Run the utility as your **regular desktop user**. Only package installation or removal needs administrator access.
@@ -23,27 +23,31 @@ To check the download first, save `SHA256SUMS` from the same release beside the 
 
 | Goal | Command |
 | --- | --- |
-| Keep the computer awake and let the screen blank | `caffeinate-idle` |
-| Keep the display on | `caffeinate-idle -d` |
-| Keep both the computer and display awake | `caffeinate-idle -di` |
-| Prevent idle suspend for one hour | `caffeinate-idle -t 3600` |
-| Keep the display on for 15 minutes | `caffeinate-idle -d -t 900` |
-| Stay awake while a build runs | `caffeinate-idle -- make test` |
-| Stay awake until an existing process exits | `caffeinate-idle -w 1234` |
+| Keep the computer awake and let the screen blank | `caffeinate` |
+| Keep the display on | `caffeinate -d` |
+| Keep both the computer and display awake | `caffeinate -di` |
+| Prevent idle suspend for one hour | `caffeinate -t 3600` |
+| Keep the display on for 15 minutes | `caffeinate -d -t 900` |
+| Stay awake while a build runs | `caffeinate -- make test` |
+| Stay awake until an existing process exits | `caffeinate -w 1234` |
 
 Replace `1234` with the process ID. Use `--` before a command to separate its arguments from the utility's options. The utility returns the command's exit status. With a command, `-t` and `-w` are ignored. With both a timeout and a PID, the first event ends the hold.
 
 **Screen locking:** Keeping the display awake can delay automatic locking. Lock the screen manually before stepping away.
 
-## Prefer the shorter command?
+## Command compatibility
 
-The package leaves Ubuntu's existing `caffeinate` command alone. To use the shorter spelling in Bash, run `type -a caffeinate` first. If you want this version to take precedence, add the following line to `~/.bashrc` and open a new terminal.
+Both `caffeinate` and `caffeinate-idle` work immediately after installation.
+No alias, shell edits or restart are required. If a previous alias or a
+personal script takes precedence, use `type -a caffeinate` to locate it.
+You can always run `/usr/bin/caffeinate` directly.
 
-```sh
-alias caffeinate='caffeinate-idle'
-```
-
-Now `caffeinate` allows the screen to blank and `caffeinate -d` keeps it on.
+If another package such as Ubuntu's `caffeine` provides `/usr/bin/caffeinate`,
+the installer uses a [Debian diversion](https://www.debian.org/doc/debian-policy/ap-pkg-diversions.html)
+to keep that command available as `/usr/bin/caffeinate.distrib`. Removing
+Caffeinate Idle restores the distribution command if still installed.
+This changes what existing scripts calling `caffeinate` run. Use the
+distribution path for scripts that require its exact behavior.
 
 ## Options and limits
 
@@ -67,11 +71,11 @@ make test
 make deb
 ```
 
-The tests use a simulated desktop and Python 3.9 or newer. The package appears under `build/`. For a live check in GNOME, run `caffeinate-idle -di -t 30` after installation and inspect the holds in a second terminal. Both holds should disappear after 30 seconds.
+The tests use a simulated desktop and Python 3.9 or newer. The package appears under `build/`. For a live check in GNOME, run `caffeinate -di -t 30` after installation and inspect the holds in a second terminal. Both holds should disappear after 30 seconds.
 
 ## Remove
 
-Run `sudo apt remove caffeinate-idle`. If you added the Bash alias, remove that line from `~/.bashrc` and open a new terminal.
+Run `sudo apt remove caffeinate-idle`. If you previously added the v0.2.1 Bash alias, remove that line from `~/.bashrc` and open a new terminal.
 
 ## License and attribution
 

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    remove|abort-install|disappear) ;;
+    abort-upgrade) dpkg --compare-versions "$2" lt 0.2.2 || exit 0 ;;
+    *) exit 0 ;;
+esac
+if [ "$(dpkg-divert --listpackage /usr/bin/caffeinate)" = caffeinate-idle ]; then
+    dpkg-divert --package caffeinate-idle --remove --rename \
+        --divert /usr/bin/caffeinate.distrib /usr/bin/caffeinate
+fi

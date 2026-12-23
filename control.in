@@ -8,3 +8,5 @@ Depends: python3 (>= 3.9), python3-gi, gnome-session-bin, upower, libpam-systemd
 Description: Control idle suspend and display blanking from a terminal
  Use a GNOME session to keep a computer awake for a command, a timer,
  or the lifetime of another process.
+ Provides /usr/bin/caffeinate and /usr/bin/caffeinate-idle. An existing
+ distribution command is diverted to caffeinate.distrib until removal.

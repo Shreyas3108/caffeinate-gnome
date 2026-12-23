@@ -2,7 +2,7 @@ name: Publish Debian package
 on:
   push:
     branches: [main]
-    paths: ['releases/v0.2.1.md']
+    paths: ['releases/v0.2.2.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,20 +20,23 @@ jobs:
       - name: Build and verify package
         run: |
           set -eu
+          if ! command -v fakeroot >/dev/null; then sudo apt-get update && sudo apt-get install -y fakeroot; fi
           make deb
+          sh tests/package.sh build/caffeinate-idle_0.2.2_all.deb
           cd build
-          deb=caffeinate-idle_0.2.1_all.deb
+          deb=caffeinate-idle_0.2.2_all.deb
           test "$(dpkg-deb -f "$deb" Package)" = caffeinate-idle
-          test "$(dpkg-deb -f "$deb" Version)" = 0.2.1
+          test "$(dpkg-deb -f "$deb" Version)" = 0.2.2
           dpkg-deb -x "$deb" extracted
-          test "$(extracted/usr/bin/caffeinate-idle --version)" = "caffeinate-idle 0.2.1"
+          test "$(extracted/usr/bin/caffeinate-idle --version)" = "caffeinate-idle 0.2.2"
+          test "$(extracted/usr/bin/caffeinate --version)" = "caffeinate-idle 0.2.2"
           cmp extracted/usr/share/doc/caffeinate-idle/copyright ../LICENSE
           sha256sum "$deb" > SHA256SUMS
           sha256sum -c SHA256SUMS
-      - name: Publish v0.2.1
+      - name: Publish v0.2.2
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.2.1 build/caffeinate-idle_0.2.1_all.deb build/SHA256SUMS \
-            --target "$GITHUB_SHA" --title "Caffeinate Idle 0.2.1" \
-            --notes-file releases/v0.2.1.md
+          gh release create v0.2.2 build/caffeinate-idle_0.2.2_all.deb build/SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Caffeinate Idle 0.2.2" \
+            --notes-file releases/v0.2.2.md

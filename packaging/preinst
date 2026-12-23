@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    install|upgrade)
+        dpkg-divert --package caffeinate-idle --add --rename \
+            --divert /usr/bin/caffeinate.distrib /usr/bin/caffeinate
+        ;;
+esac

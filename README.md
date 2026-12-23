@@ -1,74 +1,80 @@
-# caffeinate-gnome
+# Caffeinate Idle
 
-Keep the computer working while the screen turns off normally. Use `-d`
-when you need the display to stay on. Press **Ctrl+C** to release the hold.
+Keep a long build running while your screen turns off, or keep the display on during a presentation. Press **Ctrl+C** to restore normal behavior. No permanent changes to power settings.
 
-| Command | Effect |
+**[Download the Debian package](https://github.com/Shreyas3108/caffeinate-gnome/releases/download/v0.2.1/caffeinate-idle_0.2.1_all.deb)** · [Release notes and checksums](https://github.com/Shreyas3108/caffeinate-gnome/releases/tag/v0.2.1) · [MIT license](LICENSE)
+
+For Ubuntu and Debian desktops running GNOME. Tested on Ubuntu 26.04 with GNOME 50. The package is architecture-independent. Other desktop environments and headless sessions are outside its scope.
+
+## Install
+
+Download the linked `.deb`, open a terminal in the download folder and run these commands.
+
+```sh
+sudo apt install ./caffeinate-idle_0.2.1_all.deb
+caffeinate-idle --version
+```
+
+APT installs the required system packages. Run the utility as your **regular desktop user**. Only package installation or removal needs administrator access.
+
+To check the download first, save `SHA256SUMS` from the same release beside the package and run `sha256sum -c SHA256SUMS`. The checksum detects file corruption. It is not a digital signature.
+
+## Choose what stays awake
+
+| Goal | Command |
 | --- | --- |
-| `caffeinate` or `caffeinate -i` | Prevent automatic suspend. Allow normal screen blanking and locking. |
-| `caffeinate -d` | Keep the display awake. This may delay automatic locking. |
-| `caffeinate -di` | Hold both the display and the system awake. |
-| `caffeinate -t 3600` | Prevent automatic suspend for one hour. |
-| `caffeinate -d -w 1234` | Hold the display until process 1234 exits. |
-| `caffeinate -s` | Block system sleep on AC power, including some manual suspend requests. |
-| `caffeinate -u` | Request display wake for five seconds, or use `-t` for a different duration. |
-| `caffeinate -- make test` | Prevent suspend until the command exits and return its status. |
+| Keep the computer awake and let the screen blank | `caffeinate-idle` |
+| Keep the display on | `caffeinate-idle -d` |
+| Keep both the computer and display awake | `caffeinate-idle -di` |
+| Prevent idle suspend for one hour | `caffeinate-idle -t 3600` |
+| Keep the display on for 15 minutes | `caffeinate-idle -d -t 900` |
+| Stay awake while a build runs | `caffeinate-idle -- make test` |
+| Stay awake until an existing process exits | `caffeinate-idle -w 1234` |
 
-Options can be combined. With both a PID and a timeout the first event wins.
-A command takes precedence over `-w` and `-t`. Arguments after the command
-are passed through. See [Apple's manual](https://github.com/apple-oss-distributions/PowerManagement/blob/main/caffeinate/caffeinate.8)
-for the original interface.
+Replace `1234` with the process ID. Use `--` before a command to separate its arguments from the utility's options. The utility returns the command's exit status. With a command, `-t` and `-w` are ignored. With both a timeout and a PID, the first event ends the hold.
 
-## Install on Ubuntu or Debian with GNOME
+**Screen locking:** Keeping the display awake can delay automatic locking. Lock the screen manually before stepping away.
 
-Download the Debian package, then run these commands from its directory.
+## Prefer the shorter command?
+
+The package leaves Ubuntu's existing `caffeinate` command alone. To use the shorter spelling in Bash, run `type -a caffeinate` first. If you want this version to take precedence, add the following line to `~/.bashrc` and open a new terminal.
 
 ```sh
-sudo apt install ./caffeinate-gnome_0.2.0_all.deb
-mkdir -p "$HOME/.local/bin"
-ln -s /usr/bin/caffeinate-gnome "$HOME/.local/bin/caffeinate"
-export PATH="$HOME/.local/bin:$PATH"
-hash -r
+alias caffeinate='caffeinate-idle'
 ```
 
-The package installs `caffeinate-gnome`. The optional link gives you the shorter
-command without changing Ubuntu's existing /usr/bin/caffeinate. If the link
-already exists, inspect it before making changes. Keep ~/.local/bin first in
-your PATH in new shells. For the alternate spelling, create a second link
-named `caffiendate`.
+Now `caffeinate` allows the screen to blank and `caffeinate -d` keeps it on.
 
-## Build from source
+## Options and limits
 
-Run `make test` for argument tests or `make deb` for tests and a package in
-`build/`. Building requires make, dpkg-dev and standard Unix utilities.
-The tests use Python 3.9+ and a mock desktop. To run from source use
-`./bin/caffeinate-gnome -d` in GNOME with python3-gi, gnome-session-bin,
-UPower and systemd-logind installed. PID tracking requires Linux 5.3+.
+- `-i` prevents automatic suspend. This is the default when no other power option is selected.
+- `-d` prevents display idleness. Combine it with `-i` to request both holds.
+- `-s` uses systemd-logind to block sleep on AC power. This can also block manual suspend. Power status is checked every two seconds.
+- `-u` requests a display wake through Mutter and holds the screen awake for five seconds by default. Use `-t` to set a duration. It does not unlock the session. Monitor wake support varies.
+- `-m` cannot prevent disk sleep through GNOME. Used alone it returns an error. In a combination it warns and applies the other flags.
+- `-w` requires Linux 5.3 or newer and a positive PID. `-t` takes a positive integer in seconds.
+- `--help` lists the options. `--version` prints the installed version.
 
-## Linux behavior
+To see active holds, run `gnome-session-inhibit --list` or, for `-s`, `systemd-inhibit --list`. If the screen stays on unexpectedly, look for another application holding an idle inhibitor.
 
-GNOME session inhibitors are released on exit. Use
-`gnome-session-inhibit --list` to inspect them. Lock manually when away.
-The `-s` option uses logind and checks UPower every two seconds. Inspect
-it with `systemd-inhibit --list`. The `-u` option uses Mutter display power
-management and a temporary idle inhibitor. It does not unlock the session
-or generate input. Waking a powered-down monitor depends on hardware support.
+## Build and test
 
-GNOME has no equivalent disk-sleep inhibitor. The macOS `-m` flag alone
-reports an error. In combinations such as `-dimsu` it warns and applies
-the remaining flags. No disk settings are changed.
-
-## Uninstall
-
-Remove only the links that point to this package, then uninstall it.
+From a source checkout, install the build tools and build the package.
 
 ```sh
-for name in caffeinate caffiendate; do
-    link="$HOME/.local/bin/$name"
-    if [ "$(readlink "$link")" = /usr/bin/caffeinate-gnome ]; then rm "$link"; fi
-done
-sudo apt remove caffeinate-gnome
-hash -r
+sudo apt install make dpkg-dev python3
+make test
+make deb
 ```
 
-Released under the MIT license.
+The tests use a simulated desktop and Python 3.9 or newer. The package appears under `build/`. For a live check in GNOME, run `caffeinate-idle -di -t 30` after installation and inspect the holds in a second terminal. Both holds should disappear after 30 seconds.
+
+## Remove
+
+Run `sudo apt remove caffeinate-idle`. If you added the Bash alias, remove that line from `~/.bashrc` and open a new terminal.
+
+## License and attribution
+
+Released under the [MIT license](LICENSE). Keep the copyright and license notice with copies or substantial portions of the software.
+
+This independent implementation takes inspiration from the [caffeinate command on macOS](https://github.com/apple-oss-distributions/PowerManagement/blob/main/caffeinate/caffeinate.8). It is unaffiliated with Apple Inc. and the GNOME Foundation. GNOME is a trademark of the GNOME Foundation. macOS is a trademark of Apple Inc. Ubuntu is a trademark of Canonical Ltd. This project is not affiliated with Debian. Debian is a registered trademark owned by Software in the Public Interest, Inc.

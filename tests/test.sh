@@ -2,7 +2,7 @@
 set -eu
 /usr/bin/python3 - <<'PY'
 import contextlib, io, os, runpy, subprocess, sys, time
-cli = runpy.run_path('bin/caffeinate-gnome')
+cli = runpy.run_path('bin/caffeinate-idle')
 parse, run = cli['parse'], cli['run']
 events = []
 class Mock:

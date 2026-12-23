@@ -1,5 +1,5 @@
-VERSION = 0.2.0
-NAME = caffeinate-gnome
+VERSION = 0.2.1
+NAME = caffeinate-idle
 ROOT = build/$(NAME)_$(VERSION)_all
 .PHONY: test deb
 test:

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""GNOME sleep and display inhibitors with a macOS-style command line."""
+"""GNOME sleep and display inhibitors with a familiar command line."""
 import argparse
 import os
 import select
@@ -16,7 +16,7 @@ def positive(value):
 
 
 def parse(args):
-    parser = argparse.ArgumentParser(prog="caffeinate", description=(
+    parser = argparse.ArgumentParser(prog=os.path.basename(sys.argv[0]), description=(
         "Prevent idle suspend. The display can still blank unless -d is used. "
         "Press Ctrl+C to stop."))
     parser.add_argument("-i", action="store_true", help="prevent idle suspend (default)")
@@ -26,7 +26,7 @@ def parse(args):
     parser.add_argument("-m", action="store_true", help="disk sleep hint (unsupported; warns)")
     parser.add_argument("-t", type=positive, metavar="SECONDS", help="release after SECONDS")
     parser.add_argument("-w", type=positive, metavar="PID", help="release when PID exits")
-    parser.add_argument("-V", "--version", action="version", version="caffeinate-gnome 0.2.0")
+    parser.add_argument("-V", "--version", action="version", version="caffeinate-idle 0.2.1")
     parser.add_argument("command", nargs=argparse.REMAINDER, metavar="COMMAND")
     opt = parser.parse_args(args)
     if opt.command[:1] == ["--"]:
@@ -69,7 +69,7 @@ class Desktop:
             reason = {4: "Prevent idle suspend", 8: "Keep display awake",
                       12: "Keep display and system awake"}[flags]
             self.cookie, = self.call(self.session, manager, "Inhibit", "(susu)",
-                                     ("caffeinate-gnome", 0, reason, flags))
+                                     ("caffeinate-idle", 0, reason, flags))
 
     def activity(self):
         name = "org.gnome.Mutter.DisplayConfig"
@@ -90,7 +90,7 @@ class Desktop:
             reply, fds = self.bus().call_with_unix_fd_list_sync(
                 "org.freedesktop.login1", "/org/freedesktop/login1",
                 "org.freedesktop.login1.Manager", "Inhibit",
-                self.variant("(ssss)", ("sleep", "caffeinate-gnome",
+                self.variant("(ssss)", ("sleep", "caffeinate-idle",
                                          "Prevent sleep on AC", "block")),
                 None, 0, 5000, None, None)
             self.fd = fds.get(reply.unpack()[0])

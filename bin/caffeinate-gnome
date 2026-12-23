@@ -1,25 +1,150 @@
-#!/bin/sh
-set -eu
-case "${1-}" in
-    -h|--help)
-        echo 'Usage: caffeinate [-d] [--] [COMMAND [ARG ...]]
-Keep the GNOME display awake until Ctrl+C or until COMMAND exits.
-This can also postpone automatic screen locking. Lock manually when away.'
-        exit 0 ;;
-    -V|--version) echo 'caffeinate-gnome 0.1.0'; exit 0 ;;
-    -d) shift ;;
-    --) ;;
-    -*) echo "Unsupported option: $1. Try --help." >&2; exit 2 ;;
-esac
-if [ "${1-}" = -- ]; then shift; fi
-if ! command -v gnome-session-inhibit >/dev/null 2>&1; then
-    echo 'Install gnome-session-bin and run inside a GNOME desktop session.' >&2
-    exit 127
-fi
-if [ "$#" -eq 0 ]; then
-    echo 'Keeping the display awake. Press Ctrl+C to stop.' >&2
-    set -- --inhibit-only
-else
-    set -- -- "$@"
-fi
-exec gnome-session-inhibit --app-id=caffeinate-gnome --reason="Keep display awake" --inhibit=idle "$@"
+#!/usr/bin/python3
+"""GNOME sleep and display inhibitors with a macOS-style command line."""
+import argparse
+import os
+import select
+import subprocess
+import sys
+import time
+
+
+def positive(value):
+    number = int(value)
+    if not 0 < number <= 2147483647:
+        raise argparse.ArgumentTypeError("expected a positive 32-bit integer")
+    return number
+
+
+def parse(args):
+    parser = argparse.ArgumentParser(prog="caffeinate", description=(
+        "Prevent idle suspend. The display can still blank unless -d is used. "
+        "Press Ctrl+C to stop."))
+    parser.add_argument("-i", action="store_true", help="prevent idle suspend (default)")
+    parser.add_argument("-d", action="store_true", help="keep display awake; may delay auto-lock")
+    parser.add_argument("-s", action="store_true", help="block system sleep on AC power")
+    parser.add_argument("-u", action="store_true", help="wake display for 5 seconds or -t duration")
+    parser.add_argument("-m", action="store_true", help="disk sleep hint (unsupported; warns)")
+    parser.add_argument("-t", type=positive, metavar="SECONDS", help="release after SECONDS")
+    parser.add_argument("-w", type=positive, metavar="PID", help="release when PID exits")
+    parser.add_argument("-V", "--version", action="version", version="caffeinate-gnome 0.2.0")
+    parser.add_argument("command", nargs=argparse.REMAINDER, metavar="COMMAND")
+    opt = parser.parse_args(args)
+    if opt.command[:1] == ["--"]:
+        opt.command.pop(0)
+    if opt.m:
+        if not (opt.d or opt.i or opt.s or opt.u):
+            parser.error("-m requires disk power controls unavailable through GNOME")
+        print("caffeinate: ignoring unsupported disk sleep hint (-m)", file=sys.stderr)
+    if not (opt.d or opt.s or opt.u):
+        opt.i = True
+    if opt.command:
+        opt.t = opt.w = None
+    return opt
+
+
+class Desktop:
+    def __init__(self):
+        from gi.repository import Gio, GLib
+        self.gio, self.variant = Gio, GLib.Variant
+        self.session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.system = None
+        self.cookie = self.fd = None
+
+    def bus(self):
+        if self.system is None:
+            self.system = self.gio.bus_get_sync(self.gio.BusType.SYSTEM, None)
+        return self.system
+
+    def call(self, bus, name, method, signature=None, values=(), interface=None):
+        return bus.call_sync(name, "/" + name.replace(".", "/"), interface or name,
+                             method, self.variant(signature, values) if signature else None,
+                             None, 0, 5000, None).unpack()
+
+    def display(self, flags):
+        manager = "org.gnome.SessionManager"
+        if self.cookie is not None:
+            self.call(self.session, manager, "Uninhibit", "(u)", (self.cookie,))
+            self.cookie = None
+        if flags:
+            reason = {4: "Prevent idle suspend", 8: "Keep display awake",
+                      12: "Keep display and system awake"}[flags]
+            self.cookie, = self.call(self.session, manager, "Inhibit", "(susu)",
+                                     ("caffeinate-gnome", 0, reason, flags))
+
+    def activity(self):
+        name = "org.gnome.Mutter.DisplayConfig"
+        interface = "org.freedesktop.DBus.Properties"
+        mode, = self.call(self.session, name, "Get", "(ss)", (name, "PowerSaveMode"), interface)
+        if mode > 0:
+            self.call(self.session, name, "Set", "(ssv)",
+                      (name, "PowerSaveMode", self.variant("i", 0)), interface)
+
+    def power(self):
+        battery, = self.call(self.bus(), "org.freedesktop.UPower", "Get", "(ss)",
+                             ("org.freedesktop.UPower", "OnBattery"),
+                             "org.freedesktop.DBus.Properties")
+        if battery and self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+        elif not battery and self.fd is None:
+            reply, fds = self.bus().call_with_unix_fd_list_sync(
+                "org.freedesktop.login1", "/org/freedesktop/login1",
+                "org.freedesktop.login1.Manager", "Inhibit",
+                self.variant("(ssss)", ("sleep", "caffeinate-gnome",
+                                         "Prevent sleep on AC", "block")),
+                None, 0, 5000, None, None)
+            self.fd = fds.get(reply.unpack()[0])
+
+
+def run(opt):
+    poller = select.poll()
+    if opt.w:
+        poller.register(os.pidfd_open(opt.w), select.POLLIN)
+    desktop = Desktop()
+    flags = (4 if opt.i else 0) | (8 if opt.d else 0)
+    if opt.u:
+        desktop.activity()
+    desktop.display(flags | (8 if opt.u else 0))
+    if opt.s:
+        desktop.power()
+    start = time.monotonic()
+    deadline = start + opt.t if opt.t else None
+    pulse = start + 5 if opt.u and not opt.t else None
+    child = subprocess.Popen(opt.command) if opt.command else None
+    if not child and sys.stderr.isatty():
+        print("caffeinate active. Press Ctrl+C to stop.", file=sys.stderr)
+    while True:
+        if child and child.poll() is not None:
+            return child.returncode if child.returncode >= 0 else 128 - child.returncode
+        now = time.monotonic()
+        if deadline and now >= deadline:
+            return 0
+        if pulse and now >= pulse:
+            if not (flags or opt.s or child):
+                return 0
+            if not opt.d:
+                desktop.display(flags)
+            pulse = None
+        if opt.s:
+            desktop.power()
+        waits = [t - now for t in (deadline, pulse) if t]
+        if opt.s:
+            waits.append(2)
+        delay = min(waits) if waits else None
+        if child:
+            try:
+                child.wait(timeout=delay)
+            except subprocess.TimeoutExpired:
+                pass
+        elif poller.poll(min(2147483647, int(delay * 1000) + 1) if delay is not None else None):
+            return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(run(parse(sys.argv[1:])))
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as error:
+        print(f"caffeinate: {error}", file=sys.stderr)
+        sys.exit(127 if isinstance(error, FileNotFoundError) else 1)

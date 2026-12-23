@@ -1,36 +1,35 @@
 #!/bin/sh
 set -eu
-tmp=$(mktemp -d)
-trap 'rm -f "$tmp/gnome-session-inhibit"; rmdir "$tmp"' EXIT
-cat > "$tmp/gnome-session-inhibit" <<'STUB'
-#!/bin/sh
-printf '%s\n' "$@"
-STUB
-chmod +x "$tmp/gnome-session-inhibit"
-export PATH="$tmp:$PATH"
-cli=./bin/caffeinate-gnome
-base='--app-id=caffeinate-gnome
---reason=Keep display awake
---inhibit=idle'
-check() {
-    expected=$1
-    shift
-    actual=$("$cli" "$@" 2>/dev/null)
-    [ "$actual" = "$expected" ] || { echo "Unexpected arguments: $actual"; exit 1; }
-}
-check "$base
---inhibit-only"
-check "$base
---inhibit-only" -d
-check "$base
---
-printf
-%s
-two words" -d -- printf '%s' 'two words'
-check "$base
---
-sleep
-10" sleep 10
-if "$cli" -x 2>/dev/null; then exit 1; else [ "$?" = 2 ]; fi
-"$cli" --help | grep -q Usage
-echo 'All command tests passed.'
+/usr/bin/python3 - <<'PY'
+import contextlib, io, os, runpy, subprocess, sys, time
+cli = runpy.run_path('bin/caffeinate-gnome')
+parse, run = cli['parse'], cli['run']
+events = []
+class Mock:
+    def display(self, flags): events.append(flags)
+    def activity(self): events.append('wake')
+    def power(self): events.append('ac')
+run.__globals__['Desktop'] = Mock
+for args, expected in [([],4),(['-i'],4),(['-d'],8),(['-di'],12),(['-id'],12)]:
+    events.clear()
+    assert run(parse(args + ['true'])) == 0
+    assert events == [expected], events
+assert run(parse(['-t','1','-w','999999','--','sh','-c','exit 23'])) == 23
+assert run(parse(['-d','--','test','two words','=','two words'])) == 0
+events.clear()
+assert run(parse(['-su','true'])) == 0
+assert events[:3] == ['wake',8,'ac']
+with contextlib.redirect_stderr(io.StringIO()):
+    for args in [['-t','0'],['-t','bad'],['-w','-1'],['-m'],['-x']]:
+        try: parse(args)
+        except SystemExit as e: assert e.code == 2
+        else: raise AssertionError(args)
+    assert parse(['-dimsu']).d
+start = time.monotonic()
+assert run(parse(['-t','1'])) == 0
+assert time.monotonic() - start >= 1
+with subprocess.Popen(['sleep','0.2']) as child:
+    assert run(parse(['-w',str(child.pid),'-t','5'])) == 0
+    assert child.poll() == 0
+print('All command tests passed.')
+PY

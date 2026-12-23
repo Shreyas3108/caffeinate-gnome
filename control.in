@@ -4,6 +4,6 @@ Section: utils
 Priority: optional
 Architecture: all
 Maintainer: caffeinate-gnome contributors <22449827+Shreyas3108@users.noreply.github.com>
-Depends: gnome-session-bin
+Depends: python3 (>= 3.9), python3-gi, gnome-session-bin, upower, libpam-systemd
 Description: Keep the GNOME display awake from a terminal
- Prevent idle blanking until interrupted or until a child command exits.
+ Prevent idle suspend or display blanking until interrupted or until a child command exits.

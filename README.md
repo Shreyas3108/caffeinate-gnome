@@ -1,17 +1,21 @@
 # Caffeinate Idle
 
-Run `caffeinate` to keep a long build running while your screen turns off, or use `caffeinate -d` to keep the display on during a presentation. Press **Ctrl+C** to restore normal behavior. No permanent changes to power settings.
+Run `caffeinate` to keep a long build running while your screen turns off, or use `caffeinate -d` to keep the display on during a presentation. Both commands run silently. Press **Ctrl+C** to stop. No permanent changes to power settings.
 
-**[Download the Debian package](https://github.com/Shreyas3108/caffeinate-gnome/releases/download/v0.2.2/caffeinate-idle_0.2.2_all.deb)** · [Release notes and checksums](https://github.com/Shreyas3108/caffeinate-gnome/releases/tag/v0.2.2) · [MIT license](LICENSE)
+**[Download the Debian package](https://github.com/Shreyas3108/caffeinate-gnome/releases/download/v0.2.3/caffeinate-idle_0.2.3_all.deb)** · [Release notes and checksums](https://github.com/Shreyas3108/caffeinate-gnome/releases/tag/v0.2.3) · [MIT license](LICENSE)
 
 For Ubuntu and Debian desktops running GNOME. Tested on Ubuntu 26.04 with GNOME 50. The package is architecture-independent. Other desktop environments and headless sessions are outside its scope.
 
 ## Install
 
-Download the linked `.deb`, open a terminal in the download folder and run these commands.
+1. Download **caffeinate-idle_0.2.3_all.deb** using the link above.
+2. Double-click the file in Downloads. In Ubuntu App Center, choose **Install** or **Update** and authenticate when prompted.
+3. Open a terminal and run `caffeinate --version`. You should see `caffeinate-idle 0.2.3`.
+
+If your desktop opens an archive viewer or has no graphical package installer, run these commands in the download folder instead.
 
 ```sh
-sudo apt install ./caffeinate-idle_0.2.2_all.deb
+sudo apt install ./caffeinate-idle_0.2.3_all.deb
 caffeinate --version
 ```
 

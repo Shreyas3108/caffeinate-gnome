@@ -3,6 +3,7 @@ Version: @VERSION@
 Section: utils
 Priority: optional
 Architecture: all
+Installed-Size: @SIZE@
 Maintainer: caffeinate-idle contributors <22449827+Shreyas3108@users.noreply.github.com>
 Depends: python3 (>= 3.9), python3-gi, gnome-session-bin, upower, libpam-systemd
 Description: Control idle suspend and display blanking from a terminal

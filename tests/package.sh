@@ -20,6 +20,16 @@ CONTROL
 echo original > "$tmp/fixture/usr/bin/caffeinate"
 dpkg-deb --root-owner-group --build "$tmp/fixture" "$tmp/fixture.deb"
 deb=$1
+size=$(dpkg-deb -f "$deb" Installed-Size)
+test "$size" -gt 0
+dpkg-deb -x "$deb" "$tmp/extracted"
+expected=$(python3 - "$tmp/extracted" <<'PYTHON'
+import pathlib, sys
+print(sum((p.lstat().st_size + 1023) // 1024 if p.is_symlink() or p.is_file() else 1
+          for p in pathlib.Path(sys.argv[1]).rglob('*')))
+PYTHON
+)
+test "$size" = "$expected"
 bin="$root/usr/bin"
 verify() {
     test "$(readlink "$bin/caffeinate")" = caffeinate-idle

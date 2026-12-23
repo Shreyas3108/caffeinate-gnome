@@ -26,7 +26,7 @@ def parse(args):
     parser.add_argument("-m", action="store_true", help="disk sleep hint (unsupported; warns)")
     parser.add_argument("-t", type=positive, metavar="SECONDS", help="release after SECONDS")
     parser.add_argument("-w", type=positive, metavar="PID", help="release when PID exits")
-    parser.add_argument("-V", "--version", action="version", version="caffeinate-idle 0.2.2")
+    parser.add_argument("-V", "--version", action="version", version="caffeinate-idle 0.2.3")
     parser.add_argument("command", nargs=argparse.REMAINDER, metavar="COMMAND")
     opt = parser.parse_args(args)
     if opt.command[:1] == ["--"]:
@@ -111,8 +111,6 @@ def run(opt):
     deadline = start + opt.t if opt.t else None
     pulse = start + 5 if opt.u and not opt.t else None
     child = subprocess.Popen(opt.command) if opt.command else None
-    if not child and sys.stderr.isatty():
-        print("caffeinate active. Press Ctrl+C to stop.", file=sys.stderr)
     while True:
         if child and child.poll() is not None:
             return child.returncode if child.returncode >= 0 else 128 - child.returncode

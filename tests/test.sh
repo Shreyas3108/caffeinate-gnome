@@ -26,7 +26,11 @@ with contextlib.redirect_stderr(io.StringIO()):
         else: raise AssertionError(args)
     assert parse(['-dimsu']).d
 start = time.monotonic()
-assert run(parse(['-t','1'])) == 0
+class Terminal(io.StringIO):
+    def isatty(self): return True
+with contextlib.redirect_stderr(Terminal()) as err, contextlib.redirect_stdout(Terminal()) as out:
+    assert run(parse(['-t','1'])) == 0
+assert not err.getvalue() and not out.getvalue()
 assert time.monotonic() - start >= 1
 with subprocess.Popen(['sleep','0.2']) as child:
     assert run(parse(['-w',str(child.pid),'-t','5'])) == 0
